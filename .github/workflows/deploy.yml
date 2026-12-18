@@ -1,0 +1,136 @@
+name: Build and Deploy ExchangeRates to IIS
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+# never run two deployments to the same server at once
+concurrency:
+  group: deploy-iis
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  PROJECT_DIR: ExchangeRates
+  PROJECT: ExchangeRates/ExchangeRates.csproj
+  RUNTIME: win-x64
+
+  # IIS site on the self-hosted runner machine
+  IIS_SITE_DIR: C:\inetpub\wwwroot\chart.pp.ua
+  IIS_APP_POOL: chart.pp.ua
+
+jobs:
+  build-and-deploy:
+    runs-on: win2025
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup .NET (version from global.json)
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Setup Node.js (TypeScript build)
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: ExchangeRates/package-lock.json
+
+      - name: Restore tools and npm packages
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          dotnet tool restore
+          npm ci --no-audit --no-fund
+
+      - name: Publish ASP.NET Core app & TypeScript assets
+        run: >
+          dotnet publish ${{ env.PROJECT }}
+          -c Release -r ${{ env.RUNTIME }} --self-contained false
+          -o "${{ runner.temp }}\publish"
+
+      - name: Check that every model change has a migration
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: dotnet ef migrations has-pending-model-changes --configuration Release --runtime ${{ env.RUNTIME }} --no-build
+
+      - name: Build EF Core migrations bundle
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: >
+          dotnet ef migrations bundle
+          --configuration Release --runtime ${{ env.RUNTIME }} --self-contained --no-build --force
+          --output "${{ runner.temp }}\efbundle.exe"
+
+      - name: Apply migrations and deploy to IIS
+        shell: powershell
+        env:
+          PUBLISH_DIR: ${{ runner.temp }}\publish
+          EF_BUNDLE: ${{ runner.temp }}\efbundle.exe
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Import-Module WebAdministration
+
+          $targetDir = $env:IIS_SITE_DIR
+          $appPool = $env:IIS_APP_POOL
+
+          # robocopy /MIR deletes everything that isn't in the publish output:
+          # refuse to run against a folder that isn't this application
+          if (-not (Test-Path (Join-Path $targetDir 'ExchangeRates.dll'))) {
+            throw "$targetDir doesn't contain ExchangeRates.dll. Check IIS_SITE_DIR in deploy.yml."
+          }
+          # appsettings.json is not in git (it holds the connection string), it must already be on the server
+          if (-not (Test-Path (Join-Path $targetDir 'appsettings.json'))) {
+            throw "$targetDir\appsettings.json is missing."
+          }
+
+          # Stop IIS AppPool to unlock DLLs (and stop the Hangfire jobs while the schema changes)
+          if ((Get-WebAppPoolState -Name $appPool).Value -ne 'Stopped') {
+            Stop-WebAppPool -Name $appPool
+            $waited = 0
+            while ((Get-WebAppPoolState -Name $appPool).Value -ne 'Stopped') {
+              if ($waited -ge 60) { throw "App pool $appPool didn't stop in 60 seconds." }
+              Start-Sleep -Seconds 1
+              $waited++
+            }
+          }
+
+          # Apply EF Core migrations. The bundle runs in the site folder, so it uses the same
+          # appsettings.json (ConnectionStrings:CurrencyData) as the site itself.
+          Push-Location $targetDir
+          try {
+            # native tool: judge it by the exit code, not by what it writes to stderr
+            $ErrorActionPreference = 'Continue'
+            & $env:EF_BUNDLE --verbose
+            $migrationExitCode = $LASTEXITCODE
+          } finally {
+            $ErrorActionPreference = 'Stop'
+            Pop-Location
+          }
+          if ($migrationExitCode -ne 0) {
+            # the old version still matches the old schema: bring it back and fail the job
+            Start-WebAppPool -Name $appPool
+            throw "Migrations failed (exit code $migrationExitCode). The previous version is running again."
+          }
+
+          # Mirror published files while preserving server-only config and logs
+          robocopy $env:PUBLISH_DIR $targetDir /MIR /NP /NFL /NDL `
+            /XF "appsettings.json" "appsettings.Production.json" `
+            /XD "$targetDir\logs"
+          if ($LASTEXITCODE -ge 8) {
+            Start-WebAppPool -Name $appPool
+            throw "robocopy failed with exit code $LASTEXITCODE."
+          }
+          $global:LASTEXITCODE = 0
+
+          Start-WebAppPool -Name $appPool
+
+      - name: Clean up
+        if: always()
+        shell: powershell
+        run: |
+          Remove-Item -Recurse -Force "${{ runner.temp }}\publish", "${{ runner.temp }}\efbundle.exe" -ErrorAction SilentlyContinue
+          exit 0
