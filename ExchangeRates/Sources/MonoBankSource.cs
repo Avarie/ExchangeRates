@@ -1,5 +1,4 @@
 ﻿using RestSharp;
-using System.Net;
 using System.Linq;
 using Newtonsoft.Json;
 using ExchangeRates.Models;
@@ -24,7 +23,6 @@ namespace ExchangeRates.Sources
 
         public List<CurrencyItem> GetSource()
         {
-            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls | SecurityProtocolType.Tls11 | SecurityProtocolType.Tls12 | SecurityProtocolType.Tls13;
             var client = new RestClient("https://api.monobank.ua/bank/currency");
             var response = client.Execute(new RestRequest());
 

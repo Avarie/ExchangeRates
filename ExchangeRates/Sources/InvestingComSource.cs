@@ -12,11 +12,6 @@ namespace ExchangeRates.Sources
 {
     public class InvestingComSource : ICurrencyDataSource
     {
-        public InvestingComSource()
-        {
-            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls | SecurityProtocolType.Tls11 | SecurityProtocolType.Tls12 | SecurityProtocolType.Tls13;
-        }
-
         public List<CurrencyItem> GetSource()
         {
             var usd = GetSource(CurrencyTypes.USD, "https://www.investing.com/currencies/usd-uah-chart");

@@ -8,7 +8,6 @@
 // GET JSON: https://api.privatbank.ua/p24api/pubinfo?exchange&json&coursid=11
 
 using RestSharp;
-using System.Net;
 using System.Linq;
 using Newtonsoft.Json;
 using ExchangeRates.Models;
@@ -35,7 +34,6 @@ namespace ExchangeRates.Sources
 
         public List<CurrencyItem> GetSource()
         {
-            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls | SecurityProtocolType.Tls11 | SecurityProtocolType.Tls12 | SecurityProtocolType.Tls13;
             var items = CurrencyItems(Helpers.SourceListHelper.PrivatBankCash, "https://api.privatbank.ua/p24api/pubinfo?json&exchange&coursid=5");
             var cashLessItems = CurrencyItems(Helpers.SourceListHelper.PrivatBankCashLess, "https://api.privatbank.ua/p24api/pubinfo?exchange&json&coursid=11");
 
