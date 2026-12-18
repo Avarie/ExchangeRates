@@ -5,7 +5,7 @@ on:
     branches: [ "main" ]
   workflow_dispatch:
 
-# never run two deployments to the same server at once
+# Never run two deployments to the same server at once
 concurrency:
   group: deploy-iis
   cancel-in-progress: false
@@ -18,7 +18,7 @@ env:
   PROJECT: ExchangeRates/ExchangeRates.csproj
   RUNTIME: win-x64
 
-  # IIS site on the self-hosted runner machine
+  # IIS site settings on the self-hosted runner machine
   IIS_SITE_DIR: C:\inetpub\wwwroot\chart.pp.ua
   IIS_APP_POOL: chart.pp.ua
 
@@ -28,15 +28,15 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@v4
 
       - name: Setup .NET (version from global.json)
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
 
       - name: Setup Node.js (TypeScript build)
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@v4
         with:
           node-version: lts/*
           cache: npm
@@ -77,17 +77,18 @@ jobs:
           $targetDir = $env:IIS_SITE_DIR
           $appPool = $env:IIS_APP_POOL
 
-          # robocopy /MIR deletes everything that isn't in the publish output:
-          # refuse to run against a folder that isn't this application
+          # Safety guard: robocopy /MIR deletes everything not in the publish output,
+          # so refuse to run against a folder that doesn't contain this application
           if (-not (Test-Path (Join-Path $targetDir 'ExchangeRates.dll'))) {
             throw "$targetDir doesn't contain ExchangeRates.dll. Check IIS_SITE_DIR in deploy.yml."
           }
-          # appsettings.json is not in git (it holds the connection string), it must already be on the server
+
+          # Ensure server-side appsettings.json (with DB connection string) exists before proceeding
           if (-not (Test-Path (Join-Path $targetDir 'appsettings.json'))) {
             throw "$targetDir\appsettings.json is missing."
           }
 
-          # Stop IIS AppPool to unlock DLLs (and stop the Hangfire jobs while the schema changes)
+          # Stop IIS AppPool to unlock DLLs and halt background jobs during schema updates
           if ((Get-WebAppPoolState -Name $appPool).Value -ne 'Stopped') {
             Stop-WebAppPool -Name $appPool
             $waited = 0
@@ -98,11 +99,10 @@ jobs:
             }
           }
 
-          # Apply EF Core migrations. The bundle runs in the site folder, so it uses the same
-          # appsettings.json (ConnectionStrings:CurrencyData) as the site itself.
+          # Apply pending EF Core migrations (skips automatically if DB is up to date).
+          # Runs in the site directory to use the server's appsettings.json.
           Push-Location $targetDir
           try {
-            # native tool: judge it by the exit code, not by what it writes to stderr
             $ErrorActionPreference = 'Continue'
             & $env:EF_BUNDLE --verbose
             $migrationExitCode = $LASTEXITCODE
@@ -111,15 +111,14 @@ jobs:
             Pop-Location
           }
           if ($migrationExitCode -ne 0) {
-            # the old version still matches the old schema: bring it back and fail the job
             Start-WebAppPool -Name $appPool
             throw "Migrations failed (exit code $migrationExitCode). The previous version is running again."
           }
 
-          # Mirror published files while preserving server-only config and logs
+          # Mirror published files while preserving server-only DB configs and logs
           robocopy $env:PUBLISH_DIR $targetDir /MIR /NP /NFL /NDL `
             /XF "appsettings.json" "appsettings.Production.json" `
-            /XD "$targetDir\logs"
+            /XD "logs"
           if ($LASTEXITCODE -ge 8) {
             Start-WebAppPool -Name $appPool
             throw "robocopy failed with exit code $LASTEXITCODE."
