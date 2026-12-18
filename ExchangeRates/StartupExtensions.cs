@@ -1,3 +1,4 @@
+using System;
 using ExchangeRates.Service;
 using ExchangeRates.Sources;
 using ExchangeRates.Repository;
@@ -16,14 +17,16 @@ namespace ExchangeRates
 
         public static void RegisterSources(this IServiceCollection services)
         {
+            services.AddHttpClient(HttpCurrencySource.HttpClientName, client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(30);
+                client.DefaultRequestHeaders.UserAgent.ParseAdd("ExchangeRates/1.0");
+            });
+
             services.AddScoped<ICurrencyDataSource, ObmenkaKhSource>();
             services.AddScoped<ICurrencyDataSource, PrivatBankSource>();
             services.AddScoped<ICurrencyDataSource, NbuBankSource>();
             services.AddScoped<ICurrencyDataSource, MonoBankSource>();
-
-            // disabled due to continuous changes in their html structure
-            // TODO: review it later
-            // services.AddScoped<ICurrencyDataSource, InvestingComSource>();
         }
     }
 }

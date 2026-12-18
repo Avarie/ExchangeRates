@@ -1,7 +1,9 @@
-﻿using System;
-using System.Net;
+﻿using System.IO;
 using System.Linq;
+using System.Net.Http;
+using System.Threading;
 using AngleSharp.Dom;
+using System.Threading.Tasks;
 using ExchangeRates.Models;
 using ExchangeRates.Helpers;
 using AngleSharp.Html.Parser;
@@ -9,56 +11,62 @@ using System.Collections.Generic;
 
 namespace ExchangeRates.Sources
 {
-    public class ObmenkaKhSource : ICurrencyDataSource
+    /// <summary>
+    /// https://obmenka.kh.ua/ - rates are rendered as &lt;span class="buy|sell" name="usd_buy|usd_sale|..."&gt;
+    /// </summary>
+    public class ObmenkaKhSource : HttpCurrencySource
     {
-        private List<IElement> _elements = new List<IElement>();
+        private const string Url = "https://obmenka.kh.ua/";
 
-        public List<CurrencyItem> GetSource()
+        public ObmenkaKhSource(IHttpClientFactory httpClientFactory) : base(httpClientFactory)
         {
-            string doc = null;
-
-            using (WebClient client = new WebClient()) // WebClient class inherits IDisposable
-            {
-                // Or you can get the file content without saving it
-                doc = client.DownloadString("http://obmenka.kh.ua/");
-            }
-
-            _elements = new HtmlParser().ParseDocument(doc).All.Where(m => m.LocalName == "span").ToList();
-
-            return new List<CurrencyItem>
-            {
-                GetItemByCurrencyType(SourceListHelper.ObmenkaRetail, CurrencyTypes.USD, "usd_buy", "usd_sale"),
-                GetItemByCurrencyType(SourceListHelper.ObmenkaWholesale, CurrencyTypes.USD, "usd_buy_wsale", "usd_sale_wsale"),
-
-                GetItemByCurrencyType(SourceListHelper.ObmenkaRetail, CurrencyTypes.EUR, "eur_buy", "eur_sale"),
-                GetItemByCurrencyType(SourceListHelper.ObmenkaWholesale, CurrencyTypes.EUR, "eur_buy_wsale", "eur_sale_wsale"),
-
-                GetItemByCurrencyType(SourceListHelper.ObmenkaRetail, CurrencyTypes.GBP, "gbp_buy", "gbp_sale"),
-                GetItemByCurrencyType(SourceListHelper.ObmenkaWholesale, CurrencyTypes.GBP, "gbp_buy_wsale", "gbp_sale_wsale"),
-            };
         }
 
-        private CurrencyItem GetItemByCurrencyType(string name, string type, string buyId, string sellId)
+        public override async Task<List<CurrencyItem>> GetSourceAsync(CancellationToken cancellationToken = default)
         {
+            var html = await GetStringAsync(Url, cancellationToken);
+            var document = await new HtmlParser().ParseDocumentAsync(html, cancellationToken);
+
+            // name attribute => element text, e.g. "usd_buy" => "44.00"
+            var rates = document.QuerySelectorAll("span[name]")
+                .Where(x => x.ClassName is "buy" or "sell")
+                .GroupBy(x => x.GetAttribute("name"))
+                .ToDictionary(x => x.Key, x => x.First().TextContent);
+
+            var items = new[]
+                {
+                    GetItem(rates, SourceListHelper.ObmenkaRetail, CurrencyTypes.USD, "usd_buy", "usd_sale"),
+                    GetItem(rates, SourceListHelper.ObmenkaWholesale, CurrencyTypes.USD, "usd_buy_wsale", "usd_sale_wsale"),
+
+                    GetItem(rates, SourceListHelper.ObmenkaRetail, CurrencyTypes.EUR, "eur_buy", "eur_sale"),
+                    GetItem(rates, SourceListHelper.ObmenkaWholesale, CurrencyTypes.EUR, "eur_buy_wsale", "eur_sale_wsale"),
+
+                    GetItem(rates, SourceListHelper.ObmenkaRetail, CurrencyTypes.GBP, "gbp_buy", "gbp_sale"),
+                    GetItem(rates, SourceListHelper.ObmenkaWholesale, CurrencyTypes.GBP, "gbp_buy_wsale", "gbp_sale_wsale"),
+                }
+                .Where(x => x is not null)
+                .ToList();
+
+            // nothing at all means the page structure has changed
+            if (items.Count == 0) throw new InvalidDataException($"No rates were found on {Url}, the page structure may have changed.");
+
+            return items;
+        }
+
+        /// <summary>
+        /// Returns null when the pair is missing or empty on the page, so no zero rates are stored.
+        /// </summary>
+        private static CurrencyItem GetItem(IReadOnlyDictionary<string, string> rates, string name, string type, string buyName, string sellName)
+        {
+            if (!rates.TryGetValue(buyName, out var buyText) || !TryParseRate(buyText, out var buy)) return null;
+            if (!rates.TryGetValue(sellName, out var sellText) || !TryParseRate(sellText, out var sell)) return null;
+
             return new CurrencyItem(name)
             {
-                Buy = GetData("buy", buyId),
-                Sell = GetData("sell", sellId),
+                Buy = buy,
+                Sell = sell,
                 Type = type
             };
-        }
-
-        private decimal GetData(string className, string name)
-        {
-            try
-            {
-                var element = _elements.Find(s => s.ClassName == className && s.OuterHtml.Contains($"\"{name}\""))?.Text();
-                return Convert.ToDecimal(element);
-            }
-            catch (Exception ex)
-            {
-                throw new ArgumentException($"Parser exception: {className}/{name}", ex);
-            }
         }
     }
 }

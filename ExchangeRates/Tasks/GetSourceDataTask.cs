@@ -1,48 +1,50 @@
 ﻿using System;
 using Serilog;
 using Hangfire;
-using ExchangeRates.Models;
+using System.Linq;
+using System.Threading.Tasks;
 using ExchangeRates.Sources;
 using ExchangeRates.Repository;
 using System.Collections.Generic;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace ExchangeRates.Tasks
 {
     public class GetSourceDataTask
     {
-        private readonly IServiceProvider _ioc;
+        private readonly IEnumerable<ICurrencyDataSource> _sources;
         private readonly ICurrencyRepository _currencyRepository;
 
-        public GetSourceDataTask(IServiceProvider ioc, ICurrencyRepository currencyRepository)
+        public GetSourceDataTask(IEnumerable<ICurrencyDataSource> sources, ICurrencyRepository currencyRepository)
         {
-            _ioc = ioc;
+            _sources = sources;
             _currencyRepository = currencyRepository;
         }
 
-        public void Run(IJobCancellationToken token)
+        public async Task Run(IJobCancellationToken token)
         {
             token.ThrowIfCancellationRequested();
 
             Log.Information("GetSourceDataTask is started.");
 
-            var sources = _ioc.GetServices<ICurrencyDataSource>();
-            var result = new List<CurrencyItem>();
-
-            foreach (var source in sources)
+            foreach (var source in _sources)
             {
-                Log.Information($"   ... process source: {source}");
+                var sourceName = source.GetType().Name;
+                Log.Information("   ... process source: {Source}", sourceName);
+
                 try
                 {
-                    result.AddRange(source.GetSource());
+                    var items = await source.GetSourceAsync(token.ShutdownToken);
+
+                    // a rate of 0 is never valid, keep it out of the database
+                    foreach (var item in items.Where(x => x.Buy > 0)) _currencyRepository.Add(item);
+
+                    Log.Information("   ... {Source}: {Count} items", sourceName, items.Count);
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    Log.Error($"   ... failed: {ex.Message}");
+                    Log.Error(ex, "   ... {Source} failed: {Message}", sourceName, ex.Message);
                 }
             }
-
-            result.ForEach(x => _currencyRepository.Add(x));
 
             _currencyRepository.Save();
 

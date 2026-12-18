@@ -1,42 +1,50 @@
 ﻿// https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange?json
 
-using RestSharp;
 using System.Linq;
-using Newtonsoft.Json;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
 using ExchangeRates.Models;
+using ExchangeRates.Helpers;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace ExchangeRates.Sources
 {
-    public class NbuBankSource : ICurrencyDataSource
+    public class NbuBankSource : HttpCurrencySource
     {
+        private const string Url = "https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange?json";
+
         private class NbuItem
         {
-            [JsonProperty("r030")]
+            [JsonPropertyName("r030")]
             public long R030 { get; set; }
 
-            [JsonProperty("txt")]
+            [JsonPropertyName("txt")]
             public string Name { get; set; }
 
-            [JsonProperty("rate")]
+            [JsonPropertyName("rate")]
             public decimal? Rate { get; set; }
 
-            [JsonProperty("cc")]
+            [JsonPropertyName("cc")]
             public string CurrencyCode { get; set; }
 
-            [JsonProperty("exchangedate")]
+            [JsonPropertyName("exchangedate")]
             public string Date { get; set; }
         }
 
-        public List<CurrencyItem> GetSource()
+        public NbuBankSource(IHttpClientFactory httpClientFactory) : base(httpClientFactory)
         {
-            var client = new RestClient("https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange?json");
-            var response = client.Execute(new RestRequest());
+        }
 
-            var result = JsonConvert.DeserializeObject<NbuItem[]>(response.Content);
+        public override async Task<List<CurrencyItem>> GetSourceAsync(CancellationToken cancellationToken = default)
+        {
+            var result = await GetJsonAsync<NbuItem[]>(Url, cancellationToken);
 
-            return result.Where(x => CurrencyTypes.RelatedCurrencyTypes.Contains(x.CurrencyCode) && x.Rate.HasValue)
-                .Select(x => new CurrencyItem(Helpers.SourceListHelper.NBU) { Type = x.CurrencyCode, Buy = x.Rate.Value }).ToList();
+            return result
+                .Where(x => CurrencyTypes.RelatedCurrencyTypes.Contains(x.CurrencyCode) && x.Rate > 0)
+                .Select(x => new CurrencyItem(SourceListHelper.NBU) { Type = x.CurrencyCode, Buy = x.Rate.Value })
+                .ToList();
         }
     }
 

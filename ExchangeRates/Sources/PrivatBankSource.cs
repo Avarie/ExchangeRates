@@ -7,49 +7,61 @@
 // GET XML: https://api.privatbank.ua/p24api/pubinfo?exchange&coursid=11
 // GET JSON: https://api.privatbank.ua/p24api/pubinfo?exchange&json&coursid=11
 
-using RestSharp;
 using System.Linq;
-using Newtonsoft.Json;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
 using ExchangeRates.Models;
+using ExchangeRates.Helpers;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace ExchangeRates.Sources
 {
-    public class PrivatBankSource : ICurrencyDataSource
+    public class PrivatBankSource : HttpCurrencySource
     {
+        private const string CashUrl = "https://api.privatbank.ua/p24api/pubinfo?json&exchange&coursid=5";
+        private const string CashLessUrl = "https://api.privatbank.ua/p24api/pubinfo?exchange&json&coursid=11";
+
         private class PrivatItem
         {
-            [JsonProperty("ccy")]
+            [JsonPropertyName("ccy")]
             public string CurrencyCode { get; set; }
 
-            [JsonProperty("base_ccy")]
+            [JsonPropertyName("base_ccy")]
             public string BaseCurrencyCode { get; set; }
 
-            [JsonProperty("buy")]
+            [JsonPropertyName("buy")]
             public decimal Buy { get; set; }
 
-            [JsonProperty("sale")]
+            [JsonPropertyName("sale")]
             public decimal Sale { get; set; }
         }
 
-        public List<CurrencyItem> GetSource()
+        public PrivatBankSource(IHttpClientFactory httpClientFactory) : base(httpClientFactory)
         {
-            var items = CurrencyItems(Helpers.SourceListHelper.PrivatBankCash, "https://api.privatbank.ua/p24api/pubinfo?json&exchange&coursid=5");
-            var cashLessItems = CurrencyItems(Helpers.SourceListHelper.PrivatBankCashLess, "https://api.privatbank.ua/p24api/pubinfo?exchange&json&coursid=11");
+        }
+
+        public override async Task<List<CurrencyItem>> GetSourceAsync(CancellationToken cancellationToken = default)
+        {
+            var items = await CurrencyItems(SourceListHelper.PrivatBankCash, CashUrl, cancellationToken);
+            var cashLessItems = await CurrencyItems(SourceListHelper.PrivatBankCashLess, CashLessUrl, cancellationToken);
 
             items.AddRange(cashLessItems);
             return items;
         }
 
-        private static List<CurrencyItem> CurrencyItems(string name, string url)
+        private async Task<List<CurrencyItem>> CurrencyItems(string name, string url, CancellationToken cancellationToken)
         {
-            var client = new RestClient(url);
-            var response = client.Execute(new RestRequest());
+            var result = await GetJsonAsync<PrivatItem[]>(url, cancellationToken);
 
-            var result = JsonConvert.DeserializeObject<PrivatItem[]>(response.Content);
-
-            return result.Where(x => CurrencyTypes.RelatedCurrencyTypes.Contains(x.CurrencyCode))
-                .Select(x => new CurrencyItem(name) { Type = x.CurrencyCode, Buy = x.Buy, Sell = x.Sale }).ToList();
+            return result
+                .Where(x =>
+                    x.BaseCurrencyCode == CurrencyTypes.UAH &&
+                    CurrencyTypes.RelatedCurrencyTypes.Contains(x.CurrencyCode) &&
+                    x.Buy > 0 && x.Sale > 0)
+                .Select(x => new CurrencyItem(name) { Type = x.CurrencyCode, Buy = x.Buy, Sell = x.Sale })
+                .ToList();
         }
     }
 }

@@ -18,7 +18,6 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
-    <PackageReference Include="RestSharp" Version="114.1.0" />
     <PackageReference Include="Serilog.AspNetCore" Version="10.0.0" />
   </ItemGroup>
 
@@ -32,9 +31,6 @@
       <DesignTime>True</DesignTime>
       <AutoGen>True</AutoGen>
       <DependentUpon>Str.resx</DependentUpon>
-    </Compile>
-    <Compile Update="Sources\InvestingComSource.cs">
-      <Generator>ResXFileCodeGenerator</Generator>
     </Compile>
   </ItemGroup>
 

@@ -1,49 +1,51 @@
-﻿using RestSharp;
-using System.Linq;
-using Newtonsoft.Json;
+﻿using System.Linq;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
 using ExchangeRates.Models;
+using ExchangeRates.Helpers;
 using System.Collections.Generic;
 
 namespace ExchangeRates.Sources
 {
     /// <summary>
-    /// https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange?json
+    /// https://api.monobank.ua/docs/ (public "currency" endpoint, refreshed at most once per 5 minutes)
     /// </summary>
-    public class MonoBankSource : ICurrencyDataSource
+    public class MonoBankSource : HttpCurrencySource
     {
+        private const string Url = "https://api.monobank.ua/bank/currency";
+
         private class MonoBankItem
         {
-            public int currencyCodeA { get; set; }
-            public int currencyCodeB { get; set; }
-            public int date { get; set; }
-            public decimal? rateBuy { get; set; }
-            public decimal? rateSell { get; set; }
-            public decimal? rateCross { get; set; }
+            public int CurrencyCodeA { get; set; }
+            public int CurrencyCodeB { get; set; }
+            public long Date { get; set; }
+            public decimal? RateBuy { get; set; }
+            public decimal? RateSell { get; set; }
+            public decimal? RateCross { get; set; }
         }
 
-        public List<CurrencyItem> GetSource()
+        public MonoBankSource(IHttpClientFactory httpClientFactory) : base(httpClientFactory)
         {
-            var client = new RestClient("https://api.monobank.ua/bank/currency");
-            var response = client.Execute(new RestRequest());
+        }
 
-            var result = JsonConvert.DeserializeObject<MonoBankItem[]>(response.Content);
-
-            result = result
-                .Where(x =>
-                        x.currencyCodeB == CurrencyCodes.UAH &&
-                        CurrencyCodes.RelatedCurrencyTypes.Contains(x.currencyCodeA) &&
-                        x.rateBuy is not null && x.rateSell is not null
-                        )
-                .ToArray();
+        public override async Task<List<CurrencyItem>> GetSourceAsync(CancellationToken cancellationToken = default)
+        {
+            var result = await GetJsonAsync<MonoBankItem[]>(Url, cancellationToken);
 
             return result
-                .Select(x => new CurrencyItem(Helpers.SourceListHelper.MonoBank)
+                .Where(x =>
+                        x.CurrencyCodeB == CurrencyCodes.UAH &&
+                        CurrencyCodes.RelatedCurrencyTypes.Contains(x.CurrencyCodeA) &&
+                        x.RateBuy > 0 && x.RateSell > 0
+                        )
+                .Select(x => new CurrencyItem(SourceListHelper.MonoBank)
                 {
-                    Type = CurrencyCodes.GetTypeByCode(x.currencyCodeA),
-                    Buy = x.rateBuy.Value,
-                    Sell = x.rateSell.Value
-                }
-                ).ToList();
+                    Type = CurrencyCodes.GetTypeByCode(x.CurrencyCodeA),
+                    Buy = x.RateBuy.Value,
+                    Sell = x.RateSell.Value
+                })
+                .ToList();
         }
     }
 }
