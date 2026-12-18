@@ -198,6 +198,12 @@
   <data name="SourceTitle_PrivatBankCashLess" xml:space="preserve">
     <value>PrivatBank CashLess</value>
   </data>
+  <data name="SourceTitle_Pumb" xml:space="preserve">
+    <value>PUMB</value>
+  </data>
+  <data name="SourceTitle_WhiteBit" xml:space="preserve">
+    <value>WhiteBIT (USDT)</value>
+  </data>
   <data name="Title" xml:space="preserve">
     <value>Ukrainian Exchange Rates</value>
   </data>

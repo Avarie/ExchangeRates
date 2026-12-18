@@ -11,6 +11,8 @@ namespace ExchangeRates.Helpers
         public const string ObmenkaRetail = "Obmenka Retail";
         public const string ObmenkaWholesale = "Obmenka Wholesale";
         public const string InvestingCom = "Investing.Com";
+        public const string Pumb = "PUMB";
+        public const string WhiteBit = "WhiteBIT";
 
         public static string GetTitle(string dbName) => dbName switch
         {
@@ -20,7 +22,9 @@ namespace ExchangeRates.Helpers
             ObmenkaRetail => Str.SourceTitle_ObmenkaRetail,
             ObmenkaWholesale => Str.SourceTitle_ObmenkaWholesale,
             InvestingCom => Str.SourceTitle_InvestingCom,
-            MonoBank => Str.SourceTitle_MonoBank
+            MonoBank => Str.SourceTitle_MonoBank,
+            Pumb => Str.SourceTitle_Pumb,
+            WhiteBit => Str.SourceTitle_WhiteBit
         };
     }
 }

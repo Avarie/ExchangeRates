@@ -27,6 +27,8 @@ namespace ExchangeRates
             services.AddScoped<ICurrencyDataSource, PrivatBankSource>();
             services.AddScoped<ICurrencyDataSource, NbuBankSource>();
             services.AddScoped<ICurrencyDataSource, MonoBankSource>();
+            services.AddScoped<ICurrencyDataSource, PumbSource>();
+            services.AddScoped<ICurrencyDataSource, WhiteBitSource>();
         }
     }
 }

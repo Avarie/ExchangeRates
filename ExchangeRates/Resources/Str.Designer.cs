@@ -304,6 +304,24 @@ namespace ExchangeRates.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to PUMB.
+        /// </summary>
+        public static string SourceTitle_Pumb {
+            get {
+                return ResourceManager.GetString("SourceTitle_Pumb", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to WhiteBIT (USDT).
+        /// </summary>
+        public static string SourceTitle_WhiteBit {
+            get {
+                return ResourceManager.GetString("SourceTitle_WhiteBit", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Ukrainian Exchange Rates.
         /// </summary>
         public static string Title {

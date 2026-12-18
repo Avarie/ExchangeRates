@@ -198,6 +198,12 @@
   <data name="SourceTitle_PrivatBankCashLess" xml:space="preserve">
     <value>Банк Коломойского (безготівка)</value>
   </data>
+  <data name="SourceTitle_Pumb" xml:space="preserve">
+    <value>ПУМБ</value>
+  </data>
+  <data name="SourceTitle_WhiteBit" xml:space="preserve">
+    <value>Криптобіржа WhiteBIT (USDT)</value>
+  </data>
   <data name="Title" xml:space="preserve">
     <value>Паніка в графіках на ринку валютних спекуляцій</value>
   </data>
