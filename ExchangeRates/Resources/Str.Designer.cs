@@ -365,5 +365,14 @@ namespace ExchangeRates.Resources {
                 return ResourceManager.GetString("VolatilityTitle", resourceCulture);
             }
         }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Reset zoom.
+        /// </summary>
+        public static string ZoomReset {
+            get {
+                return ResourceManager.GetString("ZoomReset", resourceCulture);
+            }
+        }
     }
 }

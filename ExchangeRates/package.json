@@ -1,0 +1,15 @@
+{
+  "name": "exchange-rates-web",
+  "private": true,
+  "description": "Front-end build for ExchangeRates: compiles Scripts/*.ts into wwwroot/js. Library versions match the copies in wwwroot/lib and are used for type checking only.",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "watch": "tsc -p tsconfig.json --watch"
+  },
+  "devDependencies": {
+    "@fingerprintjs/fingerprintjs": "5.3.0",
+    "chart.js": "4.6.3",
+    "chartjs-plugin-zoom": "3.0.2",
+    "typescript": "7.1.2"
+  }
+}

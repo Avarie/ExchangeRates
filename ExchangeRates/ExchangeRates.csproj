@@ -45,6 +45,26 @@
     </EmbeddedResource>
   </ItemGroup>
 
+  <!--
+    Front-end: Scripts/*.ts is compiled by TypeScript (npm devDependency, see package.json) into wwwroot/js.
+    wwwroot/js/*.js is generated, so it is not stored in git. Node.js is required to build.
+  -->
+  <ItemGroup>
+    <TypeScriptSource Include="Scripts\**\*.ts" />
+    <Content Remove="package.json;package-lock.json;tsconfig.json" />
+    <None Include="package.json;package-lock.json;tsconfig.json" />
+  </ItemGroup>
 
+  <Target Name="NpmInstall" BeforeTargets="CompileTypeScript" Condition="!Exists('$(MSBuildProjectDirectory)\node_modules\.bin\tsc')">
+    <Exec Command="npm ci --no-audit --no-fund" />
+  </Target>
+
+  <Target Name="CompileTypeScript" BeforeTargets="BeforeBuild" Inputs="@(TypeScriptSource);tsconfig.json;package-lock.json" Outputs="wwwroot\js\site.js">
+    <Exec Command="npx --no-install tsc -p tsconfig.json" />
+    <ItemGroup>
+      <!-- on a clean checkout the file didn't exist when the project was evaluated -->
+      <Content Include="wwwroot\js\site.js" Exclude="@(Content)" />
+    </ItemGroup>
+  </Target>
 
 </Project>

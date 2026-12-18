@@ -1,44 +1,35 @@
 ﻿@using ExchangeRates.Resources
-@using ExchangeRates.Sources
 <!DOCTYPE html>
-<html lang="en">
+<html lang="@System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName">
 
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
     <title>@Str.Title</title>
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flag-icon-css/0.8.2/css/flag-icon.min.css" />
-    <link rel="stylesheet" href="~/css/site.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 
-<body onload="onstart()">
-    @*<body onload="onstart(@WebParameters.Currencies, @WebParameters.Operations, @WebParameters.Range)">*@
-    <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container" style="display:block">
-                @* <p class="navbar-brand text-center">@Str.Title</p> *@
-                <p class="navbar-brand text-center" style="display:block">@Str.Title</p>
-            </div>
+<body>
+    <header class="site-header">
+        <div class="container site-header__inner">
+            <h1 class="site-title">@Str.Title</h1>
             @await Html.PartialAsync("_SelectLanguagePartial")
-        </nav>
+        </div>
     </header>
 
-    <div class="container">
-        <main role="main" class="pb-3">
-            @RenderBody()
-        </main>
-    </div>
+    <main role="main" class="container site-main">
+        @RenderBody()
+    </main>
 
-    <footer class="border-top footer text-muted">
+    <footer class="site-footer">
         <div class="container">
-            &copy; 2020/2021 - @Str.CompanyTitle
+            &copy; 2020&ndash;@DateTime.Now.Year &middot; @Str.CompanyTitle
         </div>
     </footer>
 
-    <script src="~/lib/fingerprintjs2/fingerprint2.js"></script>
-    <script src="~/lib/canvas-gauges/gauge.min.js"></script>
+    <script src="~/lib/fingerprintjs/fp.umd.min.js"></script>
     @RenderSection("Scripts", required: false)
-    <script src="~/js/site.js" asp-append-version="true"></script>
+    <script type="module" src="~/js/site.js" asp-append-version="true"></script>
 </body>
 </html>

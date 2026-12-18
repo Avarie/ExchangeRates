@@ -1,33 +1,46 @@
-﻿/* Please see documentation at https://docs.microsoft.com/aspnet/core/client-side/bundling-and-minification
-for details on configuring this project to bundle and minify static web assets. */
+﻿/* Local stylesheet (replaces Bootstrap). Mobile first, light and dark themes. */
 
-a.navbar-brand {
-    white-space: normal;
-    text-align: center;
-    word-break: break-all;
+:root {
+    --bg: #f6f7f9;
+    --surface: #ffffff;
+    --text: #1f2328;
+    --muted: #656d76;
+    --border: #d8dee4;
+    --grid: rgba(31, 35, 40, 0.08);
+    --accent: #1b6ec2;
+    --accent-text: #ffffff;
+    --danger: #cf222e;
+    --needle: #8e7860;
+    --radius: 10px;
+    --shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.04);
+    --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
-/* Provide sufficient contrast against white background */
-a {
-    color: #0366d6;
+@media (prefers-color-scheme: dark) {
+    :root {
+        --bg: #0f1216;
+        --surface: #171b21;
+        --text: #e6edf3;
+        --muted: #9198a1;
+        --border: #30363d;
+        --grid: rgba(230, 237, 243, 0.1);
+        --accent: #4493f8;
+        --accent-text: #0f1216;
+        --danger: #f85149;
+        --needle: #c9b8a4;
+        --shadow: none;
+    }
 }
 
-.btn-primary {
-    color: #fff;
-    background-color: #1b6ec2;
-    border-color: #1861ac;
+/* ---------- base ---------- */
+
+*, *::before, *::after {
+    box-sizing: border-box;
 }
 
-.nav-pills .nav-link.active, .nav-pills .show > .nav-link {
-    color: #fff;
-    background-color: #1b6ec2;
-    border-color: #1861ac;
-}
-
-/* Sticky footer styles
--------------------------------------------------- */
 html {
-    font-size: 14px;
+    font-size: 15px;
+    -webkit-text-size-adjust: 100%;
 }
 
 @media (min-width: 768px) {
@@ -36,55 +49,297 @@ html {
     }
 }
 
-.border-top {
-    border-top: 1px solid #e5e5e5;
-}
-
-.border-bottom {
-    border-bottom: 1px solid #e5e5e5;
-}
-
-.box-shadow {
-    box-shadow: 0 .25rem .75rem rgba(0, 0, 0, .05);
-}
-
-button.accept-policy {
-    font-size: 1rem;
-    line-height: inherit;
-}
-
-/* Sticky footer styles
--------------------------------------------------- */
-html {
-    position: relative;
-    min-height: 100%;
-}
-
 body {
-    /* Margin bottom by footer height */
-    margin-bottom: 60px;
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    font-family: var(--font);
+    line-height: 1.5;
+    color: var(--text);
+    background: var(--bg);
 }
 
-.footer {
-    position: absolute;
-    bottom: 0;
+h1, h2, h3 {
+    margin: 0 0 0.5rem;
+    line-height: 1.25;
+    font-weight: 600;
+}
+
+a {
+    color: var(--accent);
+}
+
+code {
+    font-size: 0.9em;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+.container {
     width: 100%;
-    white-space: nowrap;
-    line-height: 60px; /* Vertically center the text there */
+    max-width: 1200px;
+    margin-inline: auto;
+    padding-inline: 1rem;
 }
 
-/* body { */
-/*     background: #1D1F20; */
-/*     padding: 16px; */
-/* } */
+.text-danger {
+    color: var(--danger);
+}
 
-/* canvas { */
-/*     border: 1px dotted red; */
-/* } */
+/* ---------- header / footer ---------- */
 
-.chart-container {
+.site-header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    box-shadow: var(--shadow);
+}
+
+.site-header__inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding-block: 0.75rem;
+}
+
+.site-title {
+    flex: 1 1 16rem;
+    margin: 0;
+    font-size: 1.15rem;
+}
+
+.site-main {
+    flex: 1 0 auto;
+    padding-block: 1rem 2rem;
+}
+
+.site-footer {
+    padding-block: 1rem;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 0.875rem;
+}
+
+/* ---------- form controls ---------- */
+
+.select {
+    min-height: 2.5rem;
+    padding: 0.4rem 2rem 0.4rem 0.75rem;
+    font: inherit;
+    color: var(--text);
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    cursor: pointer;
+}
+
+.select:focus-visible,
+.btn:focus-visible,
+.check input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.5rem;
+    padding: 0.4rem 1rem;
+    font: inherit;
+    color: var(--accent);
+    background: transparent;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius);
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.btn:hover {
+    color: var(--accent-text);
+    background: var(--accent);
+}
+
+.btn--small {
+    min-height: 2rem;
+    padding: 0.2rem 0.75rem;
+    font-size: 0.875rem;
+}
+
+.check {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.5rem;
+    cursor: pointer;
+    user-select: none;
+}
+
+.check input {
+    width: 1.15rem;
+    height: 1.15rem;
+    margin: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
+/* ---------- page blocks ---------- */
+
+.controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.controls .select {
+    flex: 1 1 9rem;
+}
+
+.operations {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.25rem;
+    flex: 10 1 auto;
+}
+
+@media (min-width: 768px) {
+    .controls .select {
+        flex: 0 1 auto;
+    }
+
+    .operations {
+        margin-left: 1rem;
+    }
+}
+
+.chart-box {
     position: relative;
-    margin: auto;
-    /*height: 90vh;*/
-    /*width: 90vw;*/
+    height: clamp(300px, 60vh, 520px);
+    padding: 0.5rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+}
+
+.chart-box__reset {
+    position: absolute;
+    top: 0.5rem;
+    left: 0.5rem;
+    z-index: 1;
+    background: var(--surface);
+}
+
+.meters {
+    margin-top: 2rem;
+}
+
+.meters__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin-bottom: 1rem;
+}
+
+.meters__title {
+    margin: 0;
+    font-size: 1.05rem;
+}
+
+.gauges {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+@media (min-width: 768px) {
+    .gauges {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+.gauge {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.5rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+}
+
+.gauge__title {
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-align: center;
+}
+
+.gauge__chart {
+    position: relative;
+    width: 100%;
+    max-width: 240px;
+    aspect-ratio: 2 / 1.1;
+    /* without these the canvas height wins over aspect-ratio */
+    min-height: 0;
+    overflow: hidden;
+}
+
+.gauge__value {
+    font-size: 1.1rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------- language switch (EN | UA) ---------- */
+
+.lang-switch {
+    display: inline-flex;
+    padding: 3px;
+    gap: 2px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+}
+
+.lang-switch__btn {
+    min-width: 2.75rem;
+    min-height: 2rem;
+    padding: 0.2rem 0.75rem;
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    background: transparent;
+    border: 0;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.lang-switch__btn:hover {
+    color: var(--text);
+}
+
+.lang-switch__btn[aria-pressed="true"] {
+    color: var(--accent-text);
+    background: var(--accent);
+    cursor: default;
+}
+
+.lang-switch__btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
 }

@@ -12,6 +12,8 @@ using Microsoft.AspNetCore.Mvc;
 using ExchangeRates.Repository;
 using Microsoft.AspNetCore.Http;
 using System.Collections.Generic;
+using Microsoft.Extensions.Options;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Localization;
 using JsonSerializer = System.Text.Json.JsonSerializer;
 
@@ -76,15 +78,27 @@ namespace ExchangeRates.Controllers
             };
         }
 
-        public IActionResult SetLanguage(string culture, string returnUrl)
+        [HttpPost]
+        public IActionResult SetLanguage(string culture, string returnUrl,
+            [FromServices] IOptions<RequestLocalizationOptions> localizationOptions)
         {
-            Response.Cookies.Append(
-                CookieRequestCultureProvider.DefaultCookieName,
-                CookieRequestCultureProvider.MakeCookieValue(new RequestCulture(culture)),
-                new CookieOptions { Expires = DateTimeOffset.UtcNow.AddYears(1) }
-            );
+            var supported = localizationOptions.Value.SupportedUICultures?
+                .FirstOrDefault(x => string.Equals(x.Name, culture, StringComparison.OrdinalIgnoreCase));
 
-            return LocalRedirect(returnUrl);
+            if (supported is not null)
+            {
+                Response.Cookies.Append(
+                    CookieRequestCultureProvider.DefaultCookieName,
+                    CookieRequestCultureProvider.MakeCookieValue(new RequestCulture(supported)),
+                    new CookieOptions
+                    {
+                        Expires = DateTimeOffset.UtcNow.AddYears(1),
+                        IsEssential = true,
+                        SameSite = SameSiteMode.Lax
+                    });
+            }
+
+            return LocalRedirect(Url.IsLocalUrl(returnUrl) ? returnUrl : "/");
         }
 
         public async Task<object> GerFinDi([FromBody] Dictionary<string, FingerPrintData> gerfin)

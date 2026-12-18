@@ -7,3 +7,6 @@ v16
 /ExchangeRates/appsettings.json
 .vs/*
 /.vs/ExchangeRates/config/applicationhost.config
+node_modules
+/ExchangeRates/wwwroot/js/*.js
+/ExchangeRates/wwwroot/js/*.js.map

@@ -219,4 +219,7 @@
   <data name="VolatilityTitle" xml:space="preserve">
     <value>Аналітичний графік паніки </value>
   </data>
+  <data name="ZoomReset" xml:space="preserve">
+    <value>Скинути масштаб</value>
+  </data>
 </root>
