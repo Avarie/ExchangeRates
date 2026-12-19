@@ -180,6 +180,12 @@
   <data name="SourceTitle_InvestingCom" xml:space="preserve">
     <value>Investing.Com</value>
   </data>
+  <data name="SourceTitle_IfsKyiv" xml:space="preserve">
+    <value>IFS (Kyiv)</value>
+  </data>
+  <data name="SourceTitle_IfsLviv" xml:space="preserve">
+    <value>IFS (Lviv)</value>
+  </data>
   <data name="SourceTitle_MonoBank" xml:space="preserve">
     <value>MonoBank</value>
   </data>
@@ -203,6 +209,9 @@
   </data>
   <data name="SourceTitle_WhiteBit" xml:space="preserve">
     <value>WhiteBIT (USDT)</value>
+  </data>
+  <data name="SourceTitle_Wise" xml:space="preserve">
+    <value>Wise (transfers)</value>
   </data>
   <data name="Title" xml:space="preserve">
     <value>Ukrainian Exchange Rates</value>

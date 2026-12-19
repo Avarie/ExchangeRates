@@ -8,7 +8,7 @@ namespace ExchangeRates.Models
         public string borderColor { get; set; }
         public string backgroundColor { get; set; }
         public bool fill { get; set; }
-        public List<decimal> data { get; set; }
+        public List<decimal?> data { get; set; }
         public string yAxisID { get; set; }
     }
 }

@@ -180,6 +180,12 @@
   <data name="SourceTitle_InvestingCom" xml:space="preserve">
     <value>Форекс баригі</value>
   </data>
+  <data name="SourceTitle_IfsKyiv" xml:space="preserve">
+    <value>Обмінник IFS (Київ)</value>
+  </data>
+  <data name="SourceTitle_IfsLviv" xml:space="preserve">
+    <value>Обмінник IFS (Львів)</value>
+  </data>
   <data name="SourceTitle_MonoBank" xml:space="preserve">
     <value>МоноБанка</value>
   </data>
@@ -203,6 +209,9 @@
   </data>
   <data name="SourceTitle_WhiteBit" xml:space="preserve">
     <value>Криптобіржа WhiteBIT (USDT)</value>
+  </data>
+  <data name="SourceTitle_Wise" xml:space="preserve">
+    <value>Wise (перекази)</value>
   </data>
   <data name="Title" xml:space="preserve">
     <value>Паніка в графіках на ринку валютних спекуляцій</value>

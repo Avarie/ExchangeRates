@@ -4,12 +4,25 @@ using ExchangeRates.Models;
 using ExchangeRates.Sources;
 using ExchangeRates.Repository;
 using System.Collections.Generic;
+using Microsoft.EntityFrameworkCore;
 using Range = ExchangeRates.Models.Range;
 
 namespace ExchangeRates.Service
 {
+    /// <summary>
+    /// Aggregates the stored rates into the time buckets of a chart range:
+    /// <list type="bullet">
+    /// <item>D, T - hourly buckets, the last value of each hour</item>
+    /// <item>W, M - daily buckets, the last value of each day</item>
+    /// <item>Y - weekly buckets, the average of each week (calculated by SQL Server)</item>
+    /// <item>A - monthly buckets, the average of each month (calculated by SQL Server)</item>
+    /// </list>
+    /// Each range is read with a single query instead of one query per bucket.
+    /// </summary>
     public class CurrencyService
     {
+        private const int HoursInWeek = 24 * 7;
+
         private readonly ICurrencyRepository _repository;
 
         public CurrencyService(ICurrencyRepository repository)
@@ -17,108 +30,143 @@ namespace ExchangeRates.Service
             _repository = repository;
         }
 
-        public IQueryable<CurrencyItem> GetAll(Range range)
-        {
-            var fromDate = range switch
-            {
-                Range.D => DateTime.Now.AddDays(-1),
-                Range.T => DateTime.Now.AddDays(-3),
-                Range.W => DateTime.Now.AddDays(-7),
-                Range.M => DateTime.Now.AddMonths(-1),
-                Range.Y => DateTime.Now.AddMonths(-12),
-                _ => DateTime.MinValue,
-            };
+        /// <summary>The columns the aggregation needs (Id is not loaded)</summary>
+        private sealed record Rate(DateTime Date, string Type, string Name, decimal Buy, decimal Sell);
 
-            return _repository.GetAll().Where(x => x.Date >= fromDate);
-        }
+        private static DateTime GetFromDate(Range range) => range switch
+        {
+            Range.D => DateTime.Now.AddDays(-1),
+            Range.T => DateTime.Now.AddDays(-3),
+            Range.W => DateTime.Now.AddDays(-7),
+            Range.M => DateTime.Now.AddMonths(-1),
+            Range.Y => DateTime.Now.AddMonths(-12),
+            _ => DateTime.MinValue,
+        };
+
+        private static DateTime TruncateToHour(DateTime dt) => new(dt.Year, dt.Month, dt.Day, dt.Hour, 0, 0);
+        private static DateTime HourLabel(DateTime dt) => TruncateToHour(dt);
+        private static DateTime DayLabel(DateTime dt) => new(dt.Year, dt.Month, dt.Day, 12, 0, 0);
+        private static DateTime MonthLabel(int year, int month) => new(year, month, 1, 12, 0, 0);
 
         public AggregatedDataResult AggregateData(Range range, string[] currencyTypes)
         {
-            var set = GetAll(range);
             currencyTypes ??= CurrencyTypes.RelatedCurrencyTypes;
+            var fromDate = GetFromDate(range);
 
-            // in case if db is outdated and doesn't have related data for the selected range
-            if (!set.Any()) return new AggregatedDataResult();
+            // a rate of 0 is never valid (old Obmenka / Investing.com rows), keep it out of charts and volatility
+            var query = _repository.GetAll()
+                .AsNoTracking()
+                .Where(x => x.Date >= fromDate && currencyTypes.Contains(x.Type) && x.Buy > 0);
 
-            var min = set.Min(x => x.Date);
-            var max = set.Max(x => x.Date);
-
-            var minDate = new DateTime(min.Year, min.Month, min.Day, min.Hour, 0, 0);
-            var maxDate = new DateTime(max.Year, max.Month, max.Day, max.Hour, 0, 0);
-
-            var minDateMonth = new DateTime(min.Year, min.Month, 1);
-            var maxDateMonth = new DateTime(max.Year, max.Month, 1);
-
-            var lastItemFn = new Func<List<CurrencyItem>, CurrencyItem>(items =>
+            var result = range switch
             {
-                var last = items.LastOrDefault();
-                return new CurrencyItem
-                {
-                    Buy = last?.Buy ?? 0,
-                    Sell = last?.Sell ?? 0
-                };
-            });
-
-            var averageItemsFn = new Func<List<CurrencyItem>, CurrencyItem>(items =>
-             new CurrencyItem
-             {
-                 Buy = items.Average(x => x.Buy),
-                 Sell = items.Average(x => x.Sell)
-             }
-            );
-
-            var settings = range switch
-            {
-                Range.D => new AggregateSet(minDate, maxDate, dt => dt.AddHours(1), range, lastItemFn),
-                Range.T => new AggregateSet(minDate, maxDate, dt => dt.AddHours(1), range, lastItemFn),
-                Range.W => new AggregateSet(minDate, maxDate, dt => dt.AddDays(1), range, lastItemFn),
-                Range.M => new AggregateSet(minDate, maxDate, dt => dt.AddDays(1), range, lastItemFn),
-                Range.Y => new AggregateSet(minDate, maxDate, dt => dt.AddDays(7), range, averageItemsFn),
-                _ => new AggregateSet(minDateMonth, maxDateMonth, dt => dt.AddMonths(1), range, averageItemsFn)
+                Range.D or Range.T => LastValues(query, TimeSpan.FromHours(1), HourLabel),
+                Range.W or Range.M => LastValues(query, TimeSpan.FromDays(1), DayLabel),
+                Range.Y => WeeklyAverages(query),
+                _ => MonthlyAverages(query)
             };
 
-            var result = AggregateData(set, currencyTypes, settings);
-
-            result.SourceNames = result.SourceNames.Distinct().ToList();
-
+            result.SourceNames = result.Items.Select(x => x.Name).Distinct().ToList();
             return result;
         }
 
-        private AggregatedDataResult AggregateData(IQueryable<CurrencyItem> set, string[] currencyTypes, AggregateSet s)
+        /// <summary>Buckets of <paramref name="step"/> starting at the first hour with data; the last value of each source wins.</summary>
+        private static AggregatedDataResult LastValues(IQueryable<CurrencyItem> query, TimeSpan step, Func<DateTime, DateTime> label)
         {
+            var rows = query
+                .Select(x => new Rate(x.Date, x.Type, x.Name, x.Buy, x.Sell))
+                .ToList();
+
+            if (rows.Count == 0) return new AggregatedDataResult();
+
+            var start = TruncateToHour(rows.Min(x => x.Date));
+            var end = TruncateToHour(rows.Max(x => x.Date));
+            var count = (int)((end - start).Ticks / step.Ticks) + 1;
+
             var result = new AggregatedDataResult();
+            for (var i = 0; i < count; i++) result.Dates.Add(label(start + step * i));
 
-            for (var date = s.StartDate; date <= s.MaxDate; date = s.AddDateDiff(date))
-            {
-                var dateToStore = s.DateFormat(date);
-                var rangeSet = set.Where(x => x.Date >= date && x.Date < s.AddDateDiff(date));
-
-                foreach (var currencyType in currencyTypes)
+            var buckets = rows
+                .GroupBy(x => new { Bucket = (int)((x.Date - start).Ticks / step.Ticks), x.Type, x.Name })
+                .Select(g =>
                 {
-                    var currencyRangeSet = rangeSet.Where(x => x.Type == currencyType).ToList();
-                    var sourceNames = currencyRangeSet.Select(x => x.Name).Distinct();
-
-                    foreach (var source in sourceNames)
+                    var last = g.MaxBy(x => x.Date);
+                    return new CurrencyItem(g.Key.Name)
                     {
-                        var sourceSet = currencyRangeSet.Where(x => x.Name == source).OrderBy(x => x.Date).ToList();
+                        Date = result.Dates[g.Key.Bucket],
+                        Type = g.Key.Type,
+                        Buy = last.Buy,
+                        Sell = last.Sell
+                    };
+                });
 
-                        var calculated = s.CalcCurrencyItemFunc(sourceSet);
+            result.Items.AddRange(buckets);
+            return result;
+        }
 
-                        result.Items.Add(new CurrencyItem(source)
-                        {
-                            Date = dateToStore,
-                            Type = currencyType,
-                            Buy = calculated.Buy,
-                            Sell = calculated.Sell
-                        });
-                        result.SourceNames.Add(source);
-                    }
-                }
+        /// <summary>7-day buckets starting at the first hour with data, averaged by SQL Server.</summary>
+        private static AggregatedDataResult WeeklyAverages(IQueryable<CurrencyItem> query)
+        {
+            var bounds = query
+                .GroupBy(_ => 1)
+                .Select(g => new { Min = g.Min(x => x.Date), Max = g.Max(x => x.Date) })
+                .FirstOrDefault();
 
-                result.Dates.Add(dateToStore);
-            }
+            if (bounds is null) return new AggregatedDataResult();
+
+            var start = TruncateToHour(bounds.Min);
+            var count = HoursBetween(start, bounds.Max) / HoursInWeek + 1;
+
+            var groups = query
+                .GroupBy(x => new { Week = EF.Functions.DateDiffHour(start, x.Date) / HoursInWeek, x.Type, x.Name })
+                .Select(g => new { g.Key.Week, g.Key.Type, g.Key.Name, Buy = g.Average(x => x.Buy), Sell = g.Average(x => x.Sell) })
+                .ToList();
+
+            // the hourly job may have added a row between the two queries
+            if (groups.Count > 0) count = Math.Max(count, groups.Max(x => x.Week) + 1);
+
+            var result = new AggregatedDataResult();
+            for (var i = 0; i < count; i++) result.Dates.Add(DayLabel(start.AddDays(7 * i)));
+
+            result.Items.AddRange(groups.Select(g => new CurrencyItem(g.Name)
+            {
+                Date = result.Dates[g.Week],
+                Type = g.Type,
+                Buy = g.Buy,
+                Sell = g.Sell
+            }));
 
             return result;
         }
+
+        /// <summary>Calendar months, averaged by SQL Server.</summary>
+        private static AggregatedDataResult MonthlyAverages(IQueryable<CurrencyItem> query)
+        {
+            var groups = query
+                .GroupBy(x => new { x.Date.Year, x.Date.Month, x.Type, x.Name })
+                .Select(g => new { g.Key.Year, g.Key.Month, g.Key.Type, g.Key.Name, Buy = g.Average(x => x.Buy), Sell = g.Average(x => x.Sell) })
+                .ToList();
+
+            if (groups.Count == 0) return new AggregatedDataResult();
+
+            var first = groups.Min(x => new DateTime(x.Year, x.Month, 1));
+            var last = groups.Max(x => new DateTime(x.Year, x.Month, 1));
+
+            var result = new AggregatedDataResult();
+            for (var month = first; month <= last; month = month.AddMonths(1)) result.Dates.Add(MonthLabel(month.Year, month.Month));
+
+            result.Items.AddRange(groups.Select(g => new CurrencyItem(g.Name)
+            {
+                Date = MonthLabel(g.Year, g.Month),
+                Type = g.Type,
+                Buy = g.Buy,
+                Sell = g.Sell
+            }));
+
+            return result;
+        }
+
+        /// <summary>The same hour count SQL Server's DATEDIFF(hour, ...) gives, for a start that is truncated to the hour.</summary>
+        private static int HoursBetween(DateTime start, DateTime end) => (int)((end - start).Ticks / TimeSpan.TicksPerHour);
     }
 }

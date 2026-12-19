@@ -13,6 +13,9 @@ namespace ExchangeRates
             services.AddScoped<ICurrencyRepository, CurrencyRepository>();
             services.AddScoped<IVisitorRepository, VisitorRepository>();
             services.AddScoped<CurrencyService, CurrencyService>();
+
+            services.AddMemoryCache();
+            services.AddSingleton<ChartDataCache>();
         }
 
         public static void RegisterSources(this IServiceCollection services)
@@ -29,6 +32,8 @@ namespace ExchangeRates
             services.AddScoped<ICurrencyDataSource, MonoBankSource>();
             services.AddScoped<ICurrencyDataSource, PumbSource>();
             services.AddScoped<ICurrencyDataSource, WhiteBitSource>();
+            services.AddScoped<ICurrencyDataSource, IfsSource>();
+            services.AddScoped<ICurrencyDataSource, WiseSource>();
         }
     }
 }

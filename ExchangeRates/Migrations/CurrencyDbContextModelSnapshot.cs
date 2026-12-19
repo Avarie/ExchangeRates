@@ -6,6 +6,8 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
+#nullable disable
+
 namespace ExchangeRates.Migrations
 {
     [DbContext(typeof(CurrencyDbContext))]
@@ -15,11 +17,12 @@ namespace ExchangeRates.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "3.1.9")
-                .HasAnnotation("Relational:MaxIdentifierLength", 128)
-                .HasAnnotation("SqlServer:ValueGenerationStrategy", SqlServerValueGenerationStrategy.IdentityColumn);
+                .HasAnnotation("ProductVersion", "10.0.16")
+                .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
-            modelBuilder.Entity("CurrencyAggregator.Models.CurrencyItem", b =>
+            SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+
+            modelBuilder.Entity("ExchangeRates.Models.CurrencyItem", b =>
                 {
                     b.Property<string>("Id")
                         .HasColumnType("nvarchar(450)");
@@ -31,20 +34,26 @@ namespace ExchangeRates.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<string>("Name")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
                     b.Property<decimal>("Sell")
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("Type")
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(8)
+                        .HasColumnType("nvarchar(8)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Type", "Date");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("Type", "Date"), new[] { "Name", "Buy", "Sell" });
 
                     b.ToTable("Items");
                 });
 
-            modelBuilder.Entity("CurrencyAggregator.Models.FingerPrintData", b =>
+            modelBuilder.Entity("ExchangeRates.Models.FingerPrintData", b =>
                 {
                     b.Property<string>("Id")
                         .HasColumnType("nvarchar(450)");
@@ -68,7 +77,7 @@ namespace ExchangeRates.Migrations
                     b.ToTable("FingerPrintData");
                 });
 
-            modelBuilder.Entity("CurrencyAggregator.Models.PreparedDataItem", b =>
+            modelBuilder.Entity("ExchangeRates.Models.PreparedDataItem", b =>
                 {
                     b.Property<string>("Id")
                         .HasColumnType("nvarchar(450)");
@@ -84,7 +93,7 @@ namespace ExchangeRates.Migrations
                     b.ToTable("PreparedData");
                 });
 
-            modelBuilder.Entity("CurrencyAggregator.Models.VisitorDataItem", b =>
+            modelBuilder.Entity("ExchangeRates.Models.VisitorDataItem", b =>
                 {
                     b.Property<string>("Id")
                         .HasColumnType("nvarchar(450)");
@@ -106,11 +115,18 @@ namespace ExchangeRates.Migrations
                     b.ToTable("VisitorStatistics");
                 });
 
-            modelBuilder.Entity("CurrencyAggregator.Models.FingerPrintData", b =>
+            modelBuilder.Entity("ExchangeRates.Models.FingerPrintData", b =>
                 {
-                    b.HasOne("CurrencyAggregator.Models.VisitorDataItem", "VisitorDataItem")
+                    b.HasOne("ExchangeRates.Models.VisitorDataItem", "VisitorDataItem")
                         .WithMany("FingerPrints")
                         .HasForeignKey("VisitorDataItemId");
+
+                    b.Navigation("VisitorDataItem");
+                });
+
+            modelBuilder.Entity("ExchangeRates.Models.VisitorDataItem", b =>
+                {
+                    b.Navigation("FingerPrints");
                 });
 #pragma warning restore 612, 618
         }

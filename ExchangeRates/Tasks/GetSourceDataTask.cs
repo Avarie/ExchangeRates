@@ -3,6 +3,7 @@ using Serilog;
 using Hangfire;
 using System.Linq;
 using System.Threading.Tasks;
+using ExchangeRates.Service;
 using ExchangeRates.Sources;
 using ExchangeRates.Repository;
 using System.Collections.Generic;
@@ -13,11 +14,13 @@ namespace ExchangeRates.Tasks
     {
         private readonly IEnumerable<ICurrencyDataSource> _sources;
         private readonly ICurrencyRepository _currencyRepository;
+        private readonly ChartDataCache _chartCache;
 
-        public GetSourceDataTask(IEnumerable<ICurrencyDataSource> sources, ICurrencyRepository currencyRepository)
+        public GetSourceDataTask(IEnumerable<ICurrencyDataSource> sources, ICurrencyRepository currencyRepository, ChartDataCache chartCache)
         {
             _sources = sources;
             _currencyRepository = currencyRepository;
+            _chartCache = chartCache;
         }
 
         public async Task Run(IJobCancellationToken token)
@@ -47,6 +50,9 @@ namespace ExchangeRates.Tasks
             }
 
             _currencyRepository.Save();
+
+            // the charts are cached until new rates arrive
+            _chartCache.Clear();
 
             Log.Information("GetSourceDataTask is completed.");
         }

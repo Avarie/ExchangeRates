@@ -10,8 +10,12 @@ namespace ExchangeRates.Helpers
     {
         public static decimal CalculateVolatilityPercentage(ChartItem set)
         {
-            var max = set.data.Max() * 1.05m;
-            var value = set.data.Last();
+            // volatility series are always complete, but the chart model allows gaps
+            var values = set.data.Where(x => x.HasValue).Select(x => x.Value).ToList();
+            if (values.Count == 0) return 0;
+
+            var max = values.Max() * 1.05m;
+            var value = values.Last();
 
             if (max == 0) max = 0.01m;
             return value * 100 / max;
@@ -77,7 +81,7 @@ namespace ExchangeRates.Helpers
                 borderColor = color,
                 backgroundColor = color,
                 fill = false,
-                data = list,
+                data = list.Select(x => (decimal?)x).ToList(),
                 yAxisID = "y-axis-1"
             };
     }

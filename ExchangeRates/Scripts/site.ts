@@ -14,11 +14,14 @@ interface Settings {
     Volatility: Visibility;
 }
 
+/** a value per label; null where the source has no data for that date */
+type Values = (number | null)[];
+
 /** Models/ChartResult.cs */
-interface ChartResult extends ChartData<"line", number[], string> {
+interface ChartResult extends ChartData<"line", Values, string> {
     title: string;
     labels: string[];
-    datasets: ChartDataset<"line", number[]>[];
+    datasets: ChartDataset<"line", Values>[];
 }
 
 /** /Data/GetVolatility: labels, datasets and percents are JSON strings prepared by PrepareDataTask */
@@ -46,7 +49,7 @@ interface Visit {
     d?: string | Date;
 }
 
-type LineChart = ChartJs<"line", number[], string>;
+type LineChart = ChartJs<"line", Values, string>;
 
 // ---------- helpers ----------
 
@@ -191,7 +194,7 @@ async function getVolatilityData(): Promise<VolatilityResult> {
     return {
         title: data.title,
         labels: JSON.parse(data.labels) as string[],
-        datasets: JSON.parse(data.datasets) as ChartDataset<"line", number[]>[],
+        datasets: JSON.parse(data.datasets) as ChartDataset<"line", Values>[],
         percents: JSON.parse(data.percents) as GaugeItem[]
     };
 }
@@ -231,13 +234,24 @@ const zoomOptions: ZoomPluginOptions = {
 function createLineChart(canvasId: string, data: ChartResult, withZoom: boolean): LineChart {
     const narrow = isNarrow();
 
-    return new Chart<"line", number[], string>(byId<HTMLCanvasElement>(canvasId), {
+    return new Chart<"line", Values, string>(byId<HTMLCanvasElement>(canvasId), {
         type: "line",
         data: data,
         options: {
             responsive: true,
             maintainAspectRatio: false,
             interaction: { mode: "index", intersect: false },
+            datasets: {
+                line: {
+                    // a line continues over dates without data, but that part is drawn dashed;
+                    // before its first and after its last value a source has no line at all
+                    spanGaps: true,
+                    segment: {
+                        // segments run between consecutive points; one end is "skipped" (null) inside a bridged gap
+                        borderDash: (ctx) => ctx.p0.skip || ctx.p1.skip ? [4, 4] : undefined
+                    }
+                }
+            },
             elements: {
                 point: { radius: 0, hoverRadius: 4, hitRadius: 8 },
                 line: { borderWidth: 2, tension: 0.25 }
@@ -424,10 +438,16 @@ async function init(): Promise<void> {
     restoreSettings(settings);
     bindEvents();
 
-    chart = createLineChart("canvas", await getChartData(settings), true);
+    // both requests start now and run in parallel; each part of the page renders as soon as its data arrives
+    const chartRequest = getChartData(settings);
+    const volatilityRequest = getVolatilityData();
+    // if the chart request fails first, init() stops there: don't report this one as an unhandled rejection
+    volatilityRequest.catch(() => undefined);
+
+    chart = createLineChart("canvas", await chartRequest, true);
     byId("buttons").hidden = false;
 
-    const volatilityData = await getVolatilityData();
+    const volatilityData = await volatilityRequest;
     createLineChart("volatility", volatilityData, false);
 
     byId("panicMeters").hidden = false;

@@ -2,6 +2,7 @@
 using System.Linq;
 using Newtonsoft.Json;
 using System.Diagnostics;
+using System.Globalization;
 using ExchangeRates.Models;
 using ExchangeRates.Helpers;
 using ExchangeRates.Service;
@@ -22,12 +23,14 @@ namespace ExchangeRates.Controllers
     public class DataController : Controller
     {
         private readonly CurrencyService _service;
+        private readonly ChartDataCache _chartCache;
         private readonly ICurrencyRepository _currencyRepository;
         private readonly IVisitorRepository _visitorRepository;
 
-        public DataController(CurrencyService service, ICurrencyRepository currencyRepository, IVisitorRepository visitorRepository)
+        public DataController(CurrencyService service, ICurrencyRepository currencyRepository, IVisitorRepository visitorRepository, ChartDataCache chartCache)
         {
             _service = service;
+            _chartCache = chartCache;
             _currencyRepository = currencyRepository;
             _visitorRepository = visitorRepository;
         }
@@ -36,6 +39,25 @@ namespace ExchangeRates.Controllers
         {
             var request = JsonConvert.DeserializeObject<RequestParams>(JsonSerializer.Serialize(data));
 
+            // only known values are cached, so a client can't fill the cache with arbitrary keys
+            var knownOperations = WebParameters.Operations.Select(x => x.Key).ToList();
+            var cacheable = Enum.IsDefined(request.Range)
+                            && request.Currencies.All(CurrencyTypes.RelatedCurrencyTypes.Contains)
+                            && request.Operations.All(knownOperations.Contains);
+
+            if (!cacheable) return BuildChart(request);
+
+            // one form per chart: no duplicates, server order, so ["USD","USD",...] or "EUR,USD" vs "USD,EUR"
+            // can't create extra keys, and the cached chart always matches its key
+            request.Currencies = CurrencyTypes.RelatedCurrencyTypes.Where(request.Currencies.Contains).ToList();
+            request.Operations = knownOperations.Where(request.Operations.Contains).ToList();
+
+            var key = $"chart:{CultureInfo.CurrentUICulture.Name}:{request.Range}:{string.Join(',', request.Currencies)}:{string.Join(',', request.Operations)}";
+            return _chartCache.GetOrCreate(key, () => BuildChart(request));
+        }
+
+        private ChartResult BuildChart(RequestParams request)
+        {
             var aggregated = _service.AggregateData(request.Range, request.Currencies.ToArray());
 
             RemoveUnstableBrokenSources(aggregated);
@@ -49,8 +71,6 @@ namespace ExchangeRates.Controllers
                     assets.AddRange(ChartHelper.ChartDataSets(aggregated, currency, request, operation));
                 }
             }
-
-            ChartHelper.FillMissedData(assets, aggregated.Dates);
 
             if (request.Operations.Contains("BUY"))
             {

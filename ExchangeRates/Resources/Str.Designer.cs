@@ -250,6 +250,24 @@ namespace ExchangeRates.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to IFS (Kyiv).
+        /// </summary>
+        public static string SourceTitle_IfsKyiv {
+            get {
+                return ResourceManager.GetString("SourceTitle_IfsKyiv", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to IFS (Lviv).
+        /// </summary>
+        public static string SourceTitle_IfsLviv {
+            get {
+                return ResourceManager.GetString("SourceTitle_IfsLviv", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to MonoBank.
         /// </summary>
         public static string SourceTitle_MonoBank {
@@ -321,6 +339,15 @@ namespace ExchangeRates.Resources {
             }
         }
         
+        /// <summary>
+        ///   Looks up a localized string similar to Wise (transfers).
+        /// </summary>
+        public static string SourceTitle_Wise {
+            get {
+                return ResourceManager.GetString("SourceTitle_Wise", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Ukrainian Exchange Rates.
         /// </summary>
