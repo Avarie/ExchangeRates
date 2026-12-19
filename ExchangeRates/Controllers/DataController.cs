@@ -92,11 +92,15 @@ namespace ExchangeRates.Controllers
             return new
             {
                 title = Str.VolatilityTitle,
-                labels = (await _currencyRepository.GetPreparedAsync(PreparedDataItemKeys.VolatilityLabels)).Data,
-                datasets = (await _currencyRepository.GetPreparedAsync(PreparedDataItemKeys.VolatilityDataSets)).Data,
-                percents = (await _currencyRepository.GetPreparedAsync(PreparedDataItemKeys.VolatilityPercents)).Data
+                labels = await GetPreparedJsonAsync(PreparedDataItemKeys.VolatilityLabels),
+                datasets = await GetPreparedJsonAsync(PreparedDataItemKeys.VolatilityDataSets),
+                percents = await GetPreparedJsonAsync(PreparedDataItemKeys.VolatilityPercents)
             };
         }
+
+        /// <summary>An empty JSON array until PrepareDataTask has run: the page then hides the volatility block</summary>
+        private async Task<string> GetPreparedJsonAsync(string key)
+            => (await _currencyRepository.GetPreparedAsync(key))?.Data ?? "[]";
 
         [HttpPost]
         public IActionResult SetLanguage(string culture, string returnUrl,

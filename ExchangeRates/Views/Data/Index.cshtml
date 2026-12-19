@@ -48,7 +48,7 @@
     <div class="gauges">
         @foreach (var t in CurrencyTypes.RelatedCurrencyTypes)
         {
-            <div class="gauge">
+            <div class="gauge" id="gauge-@t" hidden>
                 <div class="gauge__title" id="gauge-title-@t">@t</div>
                 <div class="gauge__chart"><canvas id="canvas-@t"></canvas></div>
                 <div class="gauge__value" id="gauge-value-@t"></div>

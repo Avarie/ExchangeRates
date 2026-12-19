@@ -25,7 +25,10 @@ namespace ExchangeRates.Tasks
             token.ThrowIfCancellationRequested();
 
             var aggregated = _service.AggregateData(Range.M, CurrencyTypes.RelatedCurrencyTypes);
-            var assets = VolatilityHelper.CalculateVolatility(aggregated);
+            // a currency without enough data in the range (gaps in the db) has no volatility: leave it out, the page hides it
+            var assets = VolatilityHelper.CalculateVolatility(aggregated)
+                .Where(VolatilityHelper.HasValues)
+                .ToList();
 
             _repo.CleanPrepared();
             _repo.SavePrepared(PreparedDataItemKeys.VolatilityLabels, aggregated.Dates.Select(x => x.ToString("dd-MM-yy")).ToList());

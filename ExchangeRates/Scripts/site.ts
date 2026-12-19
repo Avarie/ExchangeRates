@@ -191,11 +191,16 @@ function getChartData(settings: Settings = getControlSet(), signal?: AbortSignal
 async function getVolatilityData(): Promise<VolatilityResult> {
     const data = await postJson<VolatilityResponse>("/Data/GetVolatility");
 
+    // a currency without a single value had too little data in the range to calculate: its gauge would show a false 0
+    const datasets = (JSON.parse(data.datasets) as ChartDataset<"line", Values>[])
+        .filter(set => set.data.some(value => value !== null));
+    const calculated = new Set(datasets.map(set => set.label));
+
     return {
         title: data.title,
         labels: JSON.parse(data.labels) as string[],
-        datasets: JSON.parse(data.datasets) as ChartDataset<"line", Values>[],
-        percents: JSON.parse(data.percents) as GaugeItem[]
+        datasets: datasets,
+        percents: (JSON.parse(data.percents) as GaugeItem[]).filter(item => calculated.has(item.id))
     };
 }
 
@@ -379,6 +384,9 @@ function createGauge(item: GaugeItem): void {
     const canvas = document.getElementById(`canvas-${item.id}`);
     if (!(canvas instanceof HTMLCanvasElement)) return;
 
+    const box = document.getElementById(`gauge-${item.id}`);
+    if (box) box.hidden = false;
+
     const title = document.getElementById(`gauge-title-${item.id}`);
     if (title && item.title) title.textContent = item.title;
 
@@ -448,6 +456,9 @@ async function init(): Promise<void> {
     byId("buttons").hidden = false;
 
     const volatilityData = await volatilityRequest;
+    // nothing could be calculated (missing data in the db): keep the whole volatility block hidden
+    if (volatilityData.percents.length === 0) return;
+
     createLineChart("volatility", volatilityData, false);
 
     byId("panicMeters").hidden = false;

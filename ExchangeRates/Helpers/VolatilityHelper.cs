@@ -27,6 +27,9 @@ namespace ExchangeRates.Helpers
         /// <summary>The longest gap between two prices of a source that still gives a return</summary>
         private const int MaxGapDays = 3;
 
+        /// <summary>The series has at least one value: there was enough data in the range to calculate it</summary>
+        public static bool HasValues(ChartItem set) => set.data.Any(x => x.HasValue);
+
         public static decimal CalculateVolatilityPercentage(ChartItem set)
         {
             // the series has no value until the first window is filled
